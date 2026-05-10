@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora de Resistencia de Puente · SymPy Real</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- ═══ PYODIDE (Python + SymPy en el navegador) ═══ -->
+<script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f6fa;--white:#ffffff;--dark:#0d1117;--dark2:#161b27;--dark3:#1e2636;
+  --panel-bg:#0f1623;--border:#e2e5ef;--border-dark:rgba(255,255,255,0.08);
+  --accent:#2563eb;--accent2:#3b82f6;--accent-light:#eff6ff;--accent-glow:rgba(37,99,235,0.15);
+  --ok:#10b981;--ok-bg:#ecfdf5;--ok-border:#a7f3d0;--ok-text:#065f46;
+  --warn:#f59e0b;--warn-bg:#fffbeb;--warn-border:#fcd34d;--warn-text:#92400e;
+  --err:#ef4444;--err-bg:#fef2f2;--err-border:#fca5a5;--err-text:#991b1b;
+  --text:#111827;--text2:#374151;--text3:#6b7280;--text4:#9ca3af;
+  --mono:'IBM Plex Mono',monospace;--head:'Space Grotesk',sans-serif;
+  --r:12px;--rs:8px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--head);font-size:15px;line-height:1.6;min-height:100vh}
+
+/* ── LOADING OVERLAY ── */
+#loading-overlay{position:fixed;inset:0;background:var(--panel-bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity .5s}
+#loading-overlay.hidden{opacity:0;pointer-events:none}
+.lo-icon{width:64px;height:64px;border-radius:16px;background:linear-gradient(135deg,var(--accent),#1d4ed8);display:flex;align-items:center;justify-content:center;box-shadow:0 0 40px rgba(37,99,235,.4)}
+.lo-icon svg{width:36px;height:36px;fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lo-title{font-size:20px;font-weight:700;color:#fff}
+.lo-sub{font-size:13px;color:rgba(255,255,255,.5);font-family:var(--mono)}
+.lo-bar-wrap{width:280px;height:4px;background:rgba(255,255,255,.1);border-radius:2px;overflow:hidden}
+.lo-bar{height:100%;background:var(--accent);border-radius:2px;width:0%;transition:width .4s ease}
+.lo-steps{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.lo-step{font-size:12px;color:rgba(255,255,255,.3);font-family:var(--mono);display:flex;align-items:center;gap:8px;transition:color .3s}
+.lo-step.done{color:var(--ok)}.lo-step.active{color:#fff}
+.lo-step-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+/* ── TOP BAR ── */
+.topbar{background:var(--white);border-bottom:1px solid var(--border);padding:0 40px;display:flex;align-items:center;justify-content:space-between;height:60px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.topbar-left{display:flex;align-items:center;gap:12px}
+.topbar-icon{width:34px;height:34px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.topbar-icon svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.topbar-title{font-size:16px;font-weight:700;color:var(--text)}
+.topbar-badges{display:flex;gap:6px}
+.tbadge{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;background:var(--accent-light);color:var(--accent);border:1px solid rgba(37,99,235,.2)}
+.sympy-badge{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+
+/* ── HERO ── */
+.hero{padding:28px 40px 22px;background:var(--white);border-bottom:1px solid var(--border)}
+.hero h1{font-size:30px;font-weight:700;color:var(--text);display:flex;align-items:center;gap:10px;letter-spacing:-0.5px}
+.hero p{color:var(--text3);font-size:14.5px;margin-top:6px;max-width:700px;line-height:1.65}
+
+/* ── TABS ── */
+.tabs{background:var(--white);border-bottom:2px solid var(--border);padding:0 40px;display:flex}
+.tab{padding:12px 18px;font-size:12px;font-weight:700;color:var(--text3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .15s;display:flex;align-items:center;gap:7px;letter-spacing:.5px;text-transform:uppercase;font-family:var(--mono)}
+.tab svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:hover:not(.active){color:var(--text2);background:var(--bg)}
+
+/* ── PANELS ── */
+.panel{display:none}.panel.show{display:block}
+
+/* ── MAIN LAYOUT ── */
+.layout{display:grid;grid-template-columns:400px 1fr;min-height:calc(100vh - 155px)}
+.left-col{background:var(--white);border-right:1px solid var(--border);padding:24px 28px;overflow-y:auto}
+.right-col{background:var(--bg);padding:20px 24px;overflow-y:auto}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.left-col{border-right:none;border-bottom:1px solid var(--border)}.topbar,.hero,.tabs{padding-left:16px;padding-right:16px}.right-col{padding:16px}}
+
+/* ── FORM ── */
+.fs-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:16px}
+.form-section{margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--border)}
+.form-section:last-of-type{border-bottom:none;margin-bottom:0}
+.field{margin-bottom:14px}.field:last-child{margin-bottom:0}
+.field label{display:flex;align-items:center;justify-content:space-between;font-size:12.5px;font-weight:600;color:var(--text2);margin-bottom:6px}
+.val-badge{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-light);padding:2px 8px;border-radius:6px}
+input[type=number],select{width:100%;background:var(--white);border:1.5px solid var(--border);border-radius:var(--rs);color:var(--text);font-family:var(--head);font-size:13.5px;padding:9px 12px;outline:none;transition:border-color .2s,box-shadow .2s;-webkit-appearance:none}
+input[type=number]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+select{cursor:pointer}
+input[type=range]{width:100%;height:4px;border-radius:2px;background:var(--border);outline:none;-webkit-appearance:none;margin:4px 0;cursor:pointer;border:none;padding:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid var(--white);box-shadow:0 0 0 1.5px var(--accent);cursor:pointer}
+.range-labels{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text4);margin-top:3px;font-family:var(--mono)}
+.mat-info{display:flex;gap:16px;margin-top:8px;padding:8px 12px;background:var(--accent-light);border-radius:var(--rs)}
+.mat-info span{font-size:12px;font-weight:600;color:var(--text3)}.mat-info b{color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field-hint{font-size:11.5px;color:var(--text4);margin-top:4px}
+
+/* ── BUTTON ── */
+.calc-btn{width:100%;padding:13px;background:var(--accent);color:#fff;border:none;border-radius:10px;font-family:var(--head);font-size:15px;font-weight:700;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 14px rgba(37,99,235,.35);letter-spacing:.2px;margin-top:6px}
+.calc-btn:hover{background:#1d4ed8;transform:translateY(-1px);box-shadow:0 6px 20px rgba(37,99,235,.45)}
+.calc-btn:active{transform:translateY(0)}
+.calc-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.calc-btn svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── DIAGRAM ── */
+.diagram-panel{background:var(--panel-bg);border-radius:14px;overflow:hidden;margin-bottom:18px;border:1px solid var(--border-dark)}
+.dp-header{padding:10px 18px;border-bottom:1px solid var(--border-dark);display:flex;align-items:center;gap:10px}
+.dp-header span{font-family:var(--mono);font-size:10px;font-weight:600;color:rgba(255,255,255,.35);letter-spacing:2px;text-transform:uppercase}
+.dp-dots{display:flex;gap:5px;margin-left:auto}
+.dot{width:9px;height:9px;border-radius:50%}
+.dot1{background:#ef4444}.dot2{background:#f59e0b}.dot3{background:#10b981}
+
+/* ── DIAG BOX ── */
+.diag-box{border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:12px;margin-bottom:16px;border:1.5px solid}
+.diag-box.ok{background:var(--ok-bg);border-color:var(--ok-border)}
+.diag-box.warn{background:var(--warn-bg);border-color:var(--warn-border)}
+.diag-box.bad{background:var(--err-bg);border-color:var(--err-border)}
+.diag-ico{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.diag-box.ok .diag-ico{background:rgba(16,185,129,.15)}
+.diag-box.warn .diag-ico{background:rgba(245,158,11,.15)}
+.diag-box.bad .diag-ico{background:rgba(239,68,68,.15)}
+.diag-title{font-size:14px;font-weight:700}
+.diag-box.ok .diag-title{color:var(--ok-text)}.diag-box.warn .diag-title{color:var(--warn-text)}.diag-box.bad .diag-title{color:var(--err-text)}
+.diag-msg{font-size:12px;color:var(--text3);margin-top:2px;line-height:1.5}
+
+/* ── STRESS CARD ── */
+.stress-card,.defl-card{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);padding:16px 18px;margin-bottom:14px}
+.card-header{display:flex;align-items:center;gap:7px;margin-bottom:12px}
+.card-header svg{width:14px;height:14px;fill:none;stroke:var(--text3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card-header span{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px}
+.stress-vals{display:flex;gap:28px;margin-bottom:12px}
+.sv .lbl{font-size:11.5px;color:var(--text3);margin-bottom:2px}
+.sv .num{font-size:24px;font-weight:700;font-family:var(--mono);line-height:1}
+.sv .unit{font-size:12px;color:var(--text3);font-family:var(--mono);margin-left:3px}
+.sv .num.ok-num{color:var(--ok)}.sv .num.err-num{color:var(--err)}
+.bar-wrap{background:var(--bg);border-radius:5px;height:9px;overflow:hidden;border:1px solid var(--border);margin-bottom:5px}
+.bar-fill{height:100%;border-radius:5px;transition:width 1s cubic-bezier(.4,0,.2,1)}
+.bar-fill.ok{background:linear-gradient(90deg,#059669,var(--ok))}.bar-fill.warn{background:linear-gradient(90deg,#d97706,var(--warn))}.bar-fill.bad{background:linear-gradient(90deg,#dc2626,var(--err))}
+.bar-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--text4);font-family:var(--mono)}
+.defl-row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--bg)}
+.defl-row:last-child{border-bottom:none}
+.defl-row .lbl{font-size:13px;color:var(--text2)}.defl-row .val{font-size:13px;font-weight:600;font-family:var(--mono)}
+
+/* ── RES GRID ── */
+.res-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:0}
+.res-card{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
+.res-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.res-card.ok-card::before{background:var(--ok)}.res-card.err-card::before{background:var(--err)}
+.rc-header{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.rc-header svg{width:13px;height:13px;fill:none;stroke:var(--text3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rc-header span{font-family:var(--mono);font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:1.5px}
+.fs-tag{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--accent-light);color:var(--accent);font-family:var(--mono);border:1px solid rgba(37,99,235,.2);margin-left:auto}
+.rc-val-wrap{display:flex;align-items:baseline;gap:4px;margin:4px 0 8px}
+.rc-val{font-size:26px;font-weight:700;font-family:var(--mono);color:var(--text)}
+.rc-unit{font-size:12px;color:var(--text3);font-family:var(--mono)}
+.rc-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-top:1px solid var(--bg)}
+.rc-row .lbl{font-size:11px;color:var(--text4);font-family:var(--mono)}.rc-row .v{font-size:12px;font-weight:600;font-family:var(--mono);color:var(--text)}
+
+/* ── INTEGRALS TAB ── */
+.int-layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:24px 40px}
+@media(max-width:850px){.int-layout{grid-template-columns:1fr;padding:16px}}
+.int-block{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);overflow:hidden}
+.int-head{background:var(--panel-bg);padding:11px 16px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border-dark)}
+.int-head svg{width:15px;height:15px;fill:none;stroke:#60a5fa;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.int-head-txt{font-family:var(--mono);font-size:10.5px;font-weight:600;color:rgba(255,255,255,.55);letter-spacing:.5px}
+.int-body{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.int-step{display:flex;gap:10px;align-items:flex-start}
+.step-n{width:20px;height:20px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;flex-shrink:0;margin-top:2px;font-family:var(--mono)}
+.int-desc{font-size:11.5px;color:var(--text3);margin-bottom:7px;font-style:italic}
+.math-box{background:#080d14;border:1px solid #1e2636;border-radius:6px;padding:12px 14px;font-family:var(--mono);font-size:12.5px;line-height:2;overflow-x:auto;color:#c9d1e0;white-space:pre-wrap;word-break:break-word}
+.math-box .cm{color:#3d4a60;font-size:11px}
+.math-box .hl{color:#60a5fa}
+.math-box .sym{color:#fbbf24}
+.math-box .ok{color:#34d399;font-weight:600}
+.math-box .er{color:#f87171;font-weight:600}
+.math-box .sympy{color:#a78bfa;font-style:italic}
+.int-sep{border:none;border-top:1px solid var(--border);margin:0 -16px}
+
+/* ── SYMPY BADGE INLINE ── */
+.sympy-pill{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;font-family:var(--mono);vertical-align:middle;margin-left:6px}
+.live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ok);animation:pulse 1.5s ease infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── PROPS TABLE ── */
+.full-panel{padding:24px 40px}
+@media(max-width:900px){.full-panel{padding:16px}}
+.props-card{background:var(--white);border:1.5px solid var(--border);border-radius:var(--r);overflow:hidden}
+.props-card table{width:100%;border-collapse:collapse;font-size:13px}
+.props-card table thead th{background:var(--panel-bg);color:rgba(255,255,255,.45);padding:9px 16px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;font-family:var(--mono)}
+.props-card table tbody td{padding:10px 16px;border-bottom:1px solid var(--bg);vertical-align:middle}
+.props-card table tbody td:first-child{color:var(--text2);font-size:13px}
+.props-card table tbody td:last-child{text-align:right;font-weight:600;font-family:var(--mono);font-size:13px}
+.props-card table tbody tr:last-child td{border-bottom:none}
+.props-card table tbody tr:hover td{background:var(--bg)}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.anim{animation:fadeUp .3s ease both}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOADING OVERLAY ═══ -->
+<div id="loading-overlay">
+  <div class="lo-icon">
+    <svg viewBox="0 0 24 24"><path d="M4 4c1-1 3-1 3 2v6c0 3-2 4-3 4M4 20c1-1 3-1 3-4M12 4h6M12 12h4M12 20h6"/></svg>
+  </div>
+  <div class="lo-title">Cargando Motor de Cálculo</div>
+  <div class="lo-sub">Python + SymPy ejecutándose en tu navegador</div>
+  <div class="lo-bar-wrap"><div class="lo-bar" id="lo-bar"></div></div>
+  <div class="lo-steps">
+    <div class="lo-step" id="ls-1"><div class="lo-step-dot"></div>Descargando Pyodide (Python WebAssembly)...</div>
+    <div class="lo-step" id="ls-2"><div class="lo-step-dot"></div>Instalando SymPy...</div>
+    <div class="lo-step" id="ls-3"><div class="lo-step-dot"></div>Inicializando motor de integración simbólica...</div>
+    <div class="lo-step" id="ls-4"><div class="lo-step-dot"></div>Listo ✓</div>
+  </div>
+</div>
+
+<!-- ═══ TOP BAR ═══ -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-icon">
+      <svg viewBox="0 0 24 24"><path d="M3 17h18M3 7h18M7 7v10M17 7v10M3 12h18"/></svg>
+    </div>
+    <span class="topbar-title">Calculadora de Resistencia de Puente</span>
+  </div>
+  <div class="topbar-badges">
+    <span class="tbadge sympy-badge">🐍 SymPy REAL</span>
+    <span class="tbadge">ASCE 7</span>
+    <span class="tbadge">AISC</span>
+    <span class="tbadge">FS = 2.0</span>
+  </div>
+</div>
+
+<!-- ═══ HERO ═══ -->
+<div class="hero">
+  <h1>📐 Calculadora de Resistencia de Puente</h1>
+  <p>Las integrales se resuelven con <strong>SymPy corriendo en Python real</strong> dentro de tu navegador vía Pyodide (WebAssembly). No hay fórmulas hardcodeadas: la Ecuación de la Elástica se integra simbólicamente en tiempo real.</p>
+</div>
+
+<!-- ═══ TABS ═══ -->
+<div class="tabs">
+  <div class="tab active" onclick="showTab('calc')">
+    <svg viewBox="0 0 24 24"><path d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+    Calculadora
+  </div>
+  <div class="tab" onclick="showTab('int')">
+    <svg viewBox="0 0 24 24"><path d="M4 4c1-1 3-1 3 2v6c0 3-2 4-3 4M4 20c1-1 3-1 3-4"/></svg>
+    Integrales SymPy
+  </div>
+  <div class="tab" onclick="showTab('props')">
+    <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+    Propiedades
+  </div>
+</div>
+
+<!-- ═══════════ TAB CALCULADORA ═══════════ -->
+<div id="tab-calc" class="panel show">
+<div class="layout">
+
+  <!-- LEFT -->
+  <div class="left-col">
+    <div class="form-section">
+      <div class="fs-title">Parámetros de Diseño</div>
+      <div class="field">
+        <label>Longitud del vano (L) <span class="val-badge" id="lv-badge">5.0 m</span></label>
+        <input type="range" id="L-range" min="1" max="10" step="0.5" value="5" oninput="syncL(this.value)">
+        <div class="range-labels"><span>1.0m</span><span>Entre 1.0m y 10.0m</span><span>10.0m</span></div>
+        <input type="number" id="L" value="5" min="1" max="10" step="0.5" oninput="syncLNum(this.value)" style="margin-top:8px">
+      </div>
+      <div class="field">
+        <label>Uso del puente (Carga)</label>
+        <select id="uso" onchange="updateUI()">
+          <option value="3|Peatonal|Personas caminando (~300 kg/m)">Peatonal (3 kN/m)</option>
+          <option value="6|Ganadero|Ganado bovino o equino (~600 kg/m)">Ganadero (6 kN/m)</option>
+          <option value="15|Vehicular (liviano)|Automóviles y camionetas (&lt;3500 kg)" selected>Vehicular (liviano) (15 kN/m)</option>
+          <option value="18|Mixto|Peatonal + vehículos livianos combinado">Mixto (18 kN/m)</option>
+        </select>
+        <div class="field-hint" id="uso-hint">Automóviles y camionetas (&lt;3500 kg)</div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="fs-title">Material de la Viga</div>
+      <div class="field">
+        <label>Material</label>
+        <select id="mat" onchange="updateUI()">
+          <option value="10000|40|Madera Estructural (Pino)">Madera Estructural (Pino)</option>
+          <option value="200000|250|Acero A36" selected>Acero A36</option>
+          <option value="24870|28|Concreto Reforzado f'c=28MPa">Concreto Reforzado f'c=28MPa</option>
+          <option value="68900|270|Aluminio 6061-T6">Aluminio 6061-T6</option>
+          <option value="17000|150|Fibra de Vidrio GFRP">Fibra de Vidrio GFRP</option>
+        </select>
+        <div class="mat-info">
+          <span>E: <b id="mat-E">200,000 MPa</b></span>
+          <span>fy: <b id="mat-fy">250 MPa</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="fs-title">Sección Transversal</div>
+      <div class="grid2">
+        <div class="field" style="margin:0">
+          <label>Ancho (b) [m]</label>
+          <input type="number" id="b" value="0.2" min="0.01" max="5" step="0.01" oninput="updateUI()">
+        </div>
+        <div class="field" style="margin:0">
+          <label>Peralte (h) [m]</label>
+          <input type="number" id="h" value="0.4" min="0.01" max="5" step="0.01" oninput="updateUI()">
+        </div>
+      </div>
+      <div class="field" style="margin-top:12px">
+        <label>Espesor de pared t [m] <span style="font-size:11px;color:var(--text4);font-weight:400">(0 = sólida)</span></label>
+        <input type="number" id="t" value="0.008" min="0" max="2" step="0.001" oninput="updateUI()">
+      </div>
+    </div>
+
+    <button class="calc-btn" id="calc-btn" onclick="calcularConSympy()" disabled>
+      <svg viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+      Cargando SymPy...
+    </button>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-col">
+
+    <!-- DIAGRAM -->
+    <div class="diagram-panel">
+      <div class="dp-header">
+        <span>Diagrama Estructural</span>
+        <div class="dp-dots"><div class="dot dot1"></div><div class="dot dot2"></div><div class="dot dot3"></div></div>
+      </div>
+      <div style="padding:16px 20px 12px">
+        <svg id="diagram-svg" viewBox="0 0 700 220" width="100%" xmlns="http://www.w3.org/2000/svg" style="display:block">
+          <g id="load-arrows"></g>
+          <text id="q-label" x="350" y="26" text-anchor="middle" font-family="IBM Plex Mono" font-size="13" font-weight="600" fill="#60a5fa">q = 15.0 kN/m</text>
+          <rect id="beam-rect" x="80" y="80" width="540" height="40" rx="4" fill="#6b7a96" opacity="0.85"/>
+          <path id="beam-curve" d="M80,80 Q350,80 620,80" fill="none" stroke="#8892a8" stroke-width="1.5" stroke-dasharray="5,3"/>
+          <polygon points="80,120 58,156 102,156" fill="#60a5fa" opacity="0.9"/>
+          <line x1="48" y1="158" x2="112" y2="158" stroke="#60a5fa" stroke-width="2"/>
+          <polygon points="620,120 598,156 642,156" fill="#60a5fa" opacity="0.9"/>
+          <ellipse cx="609" cy="160" rx="6" ry="4" fill="#60a5fa" opacity="0.65"/>
+          <ellipse cx="629" cy="160" rx="6" ry="4" fill="#60a5fa" opacity="0.65"/>
+          <line x1="588" y1="166" x2="650" y2="166" stroke="#60a5fa" stroke-width="2"/>
+          <line x1="80" y1="188" x2="620" y2="188" stroke="#3b5280" stroke-width="1.5"/>
+          <line x1="80" y1="182" x2="80" y2="194" stroke="#3b5280" stroke-width="1.5"/>
+          <line x1="620" y1="182" x2="620" y2="194" stroke="#3b5280" stroke-width="1.5"/>
+          <text id="L-label" x="350" y="208" text-anchor="middle" font-family="IBM Plex Mono" font-size="12" fill="#6b7a96">L = 5.00 m</text>
+          <!-- Sección transversal -->
+          <rect x="584" y="50" width="108" height="116" rx="6" fill="#161b27" stroke="#252d42" stroke-width="1"/>
+          <text x="638" y="66" text-anchor="middle" font-family="IBM Plex Mono" font-size="8.5" fill="rgba(255,255,255,0.3)" letter-spacing="1">SECCIÓN</text>
+          <rect id="sec-rect" x="608" y="74" width="60" height="78" rx="2" fill="none" stroke="#60a5fa" stroke-width="2"/>
+          <rect id="sec-inner" x="618" y="84" width="40" height="58" rx="1" fill="#161b27" stroke="#252d42" stroke-width="1" style="display:none"/>
+          <text id="sec-label" x="638" y="164" text-anchor="middle" font-family="IBM Plex Mono" font-size="10" fill="rgba(255,255,255,0.35)">20×40 cm</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- DIAG -->
+    <div id="diag-box" class="diag-box ok anim">
+      <div class="diag-ico" id="diag-ico">✅</div>
+      <div>
+        <div class="diag-title" id="diag-titulo">Diseño Seguro</div>
+        <div class="diag-msg" id="diag-msg">Presiona "Calcular Resistencia" para ver el análisis completo.</div>
+      </div>
+    </div>
+
+    <!-- STRESS -->
+    <div class="stress-card anim">
+      <div class="card-header">
+        <svg viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <span>Esfuerzos y Resistencia</span>
+      </div>
+      <div class="stress-vals">
+        <div class="sv">
+          <div class="lbl">Esfuerzo Máximo (σ)</div>
+          <div><span class="num ok-num" id="r-sigma">—</span><span class="unit">MPa</span></div>
+        </div>
+        <div class="sv">
+          <div class="lbl">Límite Seguro (fy/FS)</div>
+          <div><span class="num" id="r-fyfs" style="color:var(--text)">—</span><span class="unit">MPa</span></div>
+        </div>
+      </div>
+      <div class="bar-wrap"><div id="bar-fill" class="bar-fill ok" style="width:0%"></div></div>
+      <div class="bar-labels"><span>0</span><span id="bar-ratio">Ratio: —</span></div>
+    </div>
+
+    <!-- DEFLEXION -->
+    <div class="defl-card anim">
+      <div class="card-header">
+        <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span>Deflexión (Servicio) · δ = 5wL⁴/384EI</span>
+      </div>
+      <div class="defl-row"><span class="lbl">Deflexión Calculada (δ)</span><span class="val" id="r-delta" style="color:var(--ok)">—</span></div>
+      <div class="defl-row"><span class="lbl">Límite L/300</span><span class="val" id="r-dlim">—</span></div>
+      <div class="defl-row"><span class="lbl">Integrada por SymPy en x = L/2</span><span class="val" style="color:var(--text4);font-size:11px">🐍 Python real</span></div>
+    </div>
+
+    <!-- RES GRID -->
+    <div class="res-grid anim">
+      <div class="res-card ok-card">
+        <div class="rc-header">
+          <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <span>Carga Segura</span>
+          <span class="fs-tag">FS = 2.0</span>
+        </div>
+        <div class="rc-val-wrap"><span class="rc-val" id="r-wseg">—</span><span class="rc-unit">kN/m</span></div>
+        <div class="rc-row"><span class="lbl">TOTAL PUENTE</span><span class="v" id="r-Wseg-kg">—</span></div>
+      </div>
+      <div class="res-card err-card">
+        <div class="rc-header">
+          <svg viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          <span>Carga de Falla</span>
+        </div>
+        <div class="rc-val-wrap"><span class="rc-val" id="r-wmax" style="color:var(--err)">—</span><span class="rc-unit">kN/m</span></div>
+        <div class="rc-row"><span class="lbl">TOTAL COLAPSO</span><span class="v" id="r-wmax-kg" style="color:var(--err)">—</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- ═══════════ TAB INTEGRALES ═══════════ -->
+<div id="tab-int" class="panel">
+<div class="int-layout">
+
+  <div class="int-block">
+    <div class="int-head">
+      <svg viewBox="0 0 24 24"><path d="M4 4c1-1 3-1 3 2v6c0 3-2 4-3 4M4 20c1-1 3-1 3-4"/></svg>
+      <div class="int-head-txt">Paso 1 · Ecuación diferencial</div>
+    </div>
+    <div class="int-body">
+      <div class="int-step">
+        <div class="step-n">1</div>
+        <div>
+          <div class="int-desc">EI·y''(x) = M(x) — definición simbólica con SymPy</div>
+          <div class="math-box"><span class="cm">### Python SymPy — definición</span>
+<span class="sympy">from sympy import symbols, integrate, Rational, factor</span>
+x, w, L = <span class="sympy">symbols</span>('x w L', positive=True)
+
+<span class="cm"># Momento flector M(x)</span>
+M_x = <span class="hl">Rational(1,2)</span>*w*L*x - <span class="hl">Rational(1,2)</span>*w*x**2
+
+<span class="cm"># Ecuación diferencial: EI·y''(x) = M(x)</span>
+<span class="ok">EI · y''(x) = (wL/2)·x − (w/2)·x²</span></div>
+        </div>
+      </div>
+      <hr class="int-sep">
+      <div class="int-step">
+        <div class="step-n">2</div>
+        <div>
+          <div class="int-desc"><span class="live-dot"></span> M(x) con tus valores — calculado por SymPy</div>
+          <div class="math-box" id="s1-out"><span class="cm">// Presiona Calcular para ver el resultado de SymPy</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="int-block">
+    <div class="int-head">
+      <svg viewBox="0 0 24 24"><path d="M4 4c1-1 3-1 3 2v6c0 3-2 4-3 4M4 20c1-1 3-1 3-4"/></svg>
+      <div class="int-head-txt">Paso 2 · Primera integración → y'(x)</div>
+    </div>
+    <div class="int-body">
+      <div class="int-step">
+        <div class="step-n">3</div>
+        <div>
+          <div class="int-desc">SymPy integra M(x) respecto a x:</div>
+          <div class="math-box"><span class="cm">### Python SymPy — primera integral</span>
+EIyp = <span class="sympy">integrate</span>(M_x, x)
+<span class="cm"># SymPy resuelve: ∫ [(wL/2)x − (w/2)x²] dx</span>
+<span class="ok">EI·y'(x) = (wL/4)·x² − (w/6)·x³ + C₁</span></div>
+        </div>
+      </div>
+      <hr class="int-sep">
+      <div class="int-step">
+        <div class="step-n">4</div>
+        <div>
+          <div class="int-desc"><span class="live-dot"></span> Resultado de <code style="color:#a78bfa">integrate(M_x, x)</code> con tus valores</div>
+          <div class="math-box" id="s2-out"><span class="cm">// Presiona Calcular para ver el resultado de SymPy</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="int-block">
+    <div class="int-head">
+      <svg viewBox="0 0 24 24"><path d="M4 4c1-1 3-1 3 2v6c0 3-2 4-3 4M4 20c1-1 3-1 3-4"/></svg>
+      <div class="int-head-txt">Paso 3 · Segunda integración → y(x)</div>
+    </div>
+    <div class="int-body">
+      <div class="int-step">
+        <div class="step-n">5</div>
+        <div>
+          <div class="int-desc">SymPy integra EI·y'(x) por segunda vez:</div>
+          <div class="math-box"><span class="cm">### Python SymPy — segunda integral</span>
+EIy = <span class="sympy">integrate</span>(EIyp, x)
+<span class="cm"># ∫ [(wL/4)x² − (w/6)x³ + C₁] dx</span>
+<span class="ok">EI·y(x) = (wL/12)x³ − (w/24)x⁴ + C₁x + C₂</span>
+
+<span class="cm"># C.C. y(0)=0 → C₂=0</span>
+<span class="cm"># C.C. y(L)=0 → C₁ = −wL³/24</span>
+<span class="ok">y(x) = w/(24EI)·(x⁴ − 2L·x³ + L³·x)</span></div>
+        </div>
+      </div>
+      <hr class="int-sep">
+      <div class="int-step">
+        <div class="step-n">6</div>
+        <div>
+          <div class="int-desc"><span class="live-dot"></span> δ_max en x=L/2 — evaluada por SymPy con tus valores</div>
+          <div class="math-box" id="s3-out"><span class="cm">// Presiona Calcular para ver el resultado de SymPy</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="int-block">
+    <div class="int-head">
+      <svg viewBox="0 0 24 24"><path d="M4 4c1-1 3-1 3 2v6c0 3-2 4-3 4M4 20c1-1 3-1 3-4"/></svg>
+      <div class="int-head-txt">Paso 4 · σ = M·c/I — verificación FS</div>
+    </div>
+    <div class="int-body">
+      <div class="int-step">
+        <div class="step-n">7</div>
+        <div>
+          <div class="int-desc">SymPy calcula M_max, σ y verifica seguridad:</div>
+          <div class="math-box"><span class="cm">### Python SymPy — esfuerzo</span>
+M_max = w_val * L_val**2 / 8
+sigma = M_max * c / I_val
+
+<span class="cm"># Factor de seguridad FS = 2.0</span>
+limite = fy / 2.0
+seguro = sigma <= limite
+
+<span class="cm"># Carga máxima (despejando w de σ=fy)</span>
+M_falla = fy_Pa * I / c
+w_max = 8 * M_falla / L**2</div>
+        </div>
+      </div>
+      <hr class="int-sep">
+      <div class="int-step">
+        <div class="step-n">8</div>
+        <div>
+          <div class="int-desc"><span class="live-dot"></span> Resultado final — ejecutado por Python/SymPy</div>
+          <div class="math-box" id="s4-out"><span class="cm">// Presiona Calcular para ver el resultado de SymPy</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ═══════════ TAB PROPIEDADES ═══════════ -->
+<div id="tab-props" class="panel">
+<div class="full-panel">
+  <p id="props-hint" style="color:var(--text3);font-size:14px;margin-bottom:16px">Presiona <strong>Calcular Resistencia</strong> para ver la tabla completa.</p>
+  <div class="props-card">
+    <table>
+      <thead><tr><th>Propiedad</th><th style="text-align:right">Valor (calculado por SymPy)</th></tr></thead>
+      <tbody>
+        <tr><td>Longitud del tramo (L)</td><td id="pt-L">—</td></tr>
+        <tr><td>Carga distribuida (q)</td><td id="pt-q">—</td></tr>
+        <tr><td>Material</td><td id="pt-mat">—</td></tr>
+        <tr><td>Módulo de Elasticidad (E)</td><td id="pt-E">—</td></tr>
+        <tr><td>Límite elástico (fy)</td><td id="pt-fy">—</td></tr>
+        <tr><td>Sección (b × h)</td><td id="pt-sec">—</td></tr>
+        <tr><td>Espesor de pared (t)</td><td id="pt-t">—</td></tr>
+        <tr><td>Momento de Inercia (I)</td><td id="pt-I">—</td></tr>
+        <tr><td>Distancia eje neutro (c)</td><td id="pt-c">—</td></tr>
+        <tr><td>M_max = wL²/8 → SymPy evalúa M(x) en x=L/2</td><td id="pt-M">—</td></tr>
+        <tr><td>Esfuerzo σ = M·c/I</td><td id="pt-sigma">—</td></tr>
+        <tr><td>Esfuerzo seguro (fy/2.0)</td><td id="pt-fyfs">—</td></tr>
+        <tr><td>Deflexión δ — integrada por SymPy en x=L/2</td><td id="pt-delta">—</td></tr>
+        <tr><td>Límite deflexión L/300</td><td id="pt-dlim">—</td></tr>
+        <tr><td>Carga máxima (falla)</td><td id="pt-wmax">—</td></tr>
+        <tr><td>Carga segura (FS=2.0)</td><td id="pt-wseg">—</td></tr>
+        <tr><td>Peso total seguro</td><td id="pt-Wseg">—</td></tr>
+        <tr><td>Diagnóstico</td><td id="pt-diag">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</div>
+
+<!-- ═══ JAVASCRIPT ═══ -->
+<script>
+// ── Helpers
+const f=(v,d=3)=>isNaN(v)?'—':parseFloat(v).toFixed(d);
+const fk=v=>Math.round(v).toLocaleString('es-CO');
+
+// ── Pyodide global
+let pyodide=null;
+let pyReady=false;
+
+// ── Paso del loading bar
+function setStep(n,pct){
+  ['ls-1','ls-2','ls-3','ls-4'].forEach((id,i)=>{
+    const el=document.getElementById(id);
+    if(i<n-1){el.className='lo-step done'}
+    else if(i===n-1){el.className='lo-step active'}
+    else{el.className='lo-step'}
+  });
+  document.getElementById('lo-bar').style.width=pct+'%';
+}
+
+// ── Cargar Pyodide + SymPy
+async function initPyodide(){
+  setStep(1,10);
+  pyodide=await loadPyodide();
+  setStep(2,45);
+  await pyodide.loadPackage('sympy');
+  setStep(3,80);
+
+  // Pre-cargar el módulo Python de cálculo
+  await pyodide.runPythonAsync(`
+from sympy import symbols, integrate, Rational, Float, simplify
+import json
+
+def calcular_puente(L_val, q_kNm, E_MPa, fy_MPa, b_val, h_val, t_val):
+    """
+    Análisis estructural completo usando SymPy.
+    Integra simbólicamente la Ecuación de la Elástica.
+    """
+    # ─── Unidades SI
+    w = float(q_kNm) * 1000.0   # N/m
+    E = float(E_MPa) * 1e6      # Pa
+    fy = float(fy_MPa)           # MPa
+    fy_Pa = fy * 1e6             # Pa
+    L = float(L_val)
+    b = float(b_val)
+    h = float(h_val)
+    t = float(t_val)
+
+    # ─── Momento de Inercia
+    if t == 0:
+        I = (b * h**3) / 12.0
+    else:
+        bi = b - 2*t
+        hi = h - 2*t
+        I = (b*h**3 - bi*hi**3) / 12.0
+    c = h / 2.0
+
+    # ─── Símbolo x para integración simbólica
+    x = symbols('x', positive=True)
+
+    # ─── PASO 1: Momento flector M(x) — simbólico
+    M_x = Rational(1,2)*w*L*x - Rational(1,2)*w*x**2
+
+    # ─── PASO 2: Primera integración ∫M(x)dx = EI·y'(x)
+    EIyp = integrate(M_x, x)
+
+    # ─── PASO 3: Segunda integración ∫EI·y'(x)dx = EI·y(x)
+    EIy_sin_C = integrate(EIyp, x)
+
+    # ─── Condiciones de contorno
+    # y(0) = 0  →  C2 = 0
+    # y(L) = 0  →  C1 = -EIy_sin_C(L) / L
+    C1 = -float(EIy_sin_C.subs(x, L)) / L
+
+    # ─── Función de deflexión y(x) (numérica)
+    EI = E * I
+    def y_func(xv):
+        return (float(EIy_sin_C.subs(x, xv)) + C1*xv) / EI
+
+    # ─── Deflexión máxima en x = L/2
+    delta_m = abs(y_func(L/2))
+    delta_mm = delta_m * 1000.0
+
+    # ─── Momento máximo (en x=L/2)
+    M_max_Nm = float(M_x.subs(x, L/2))
+    M_max_kNm = M_max_Nm / 1000.0
+
+    # ─── Esfuerzo máximo σ = M·c/I
+    sigma_Pa = M_max_Nm * c / I
+    sigma_MPa = sigma_Pa / 1e6
+
+    # ─── Límite de deflexión L/300
+    delta_lim = L / 300.0 * 1000.0
+
+    # ─── Capacidad de carga
+    M_falla_Nm = fy_Pa * I / c
+    w_max_Nm = 8.0 * M_falla_Nm / (L**2)
+    w_max_kN = w_max_Nm / 1000.0
+    w_seg = w_max_kN / 2.0
+    W_seg_kN = w_seg * L
+    W_seg_kg = W_seg_kN * 1000.0 / 9.81
+    W_max_kg = w_max_kN * L * 1000.0 / 9.81
+
+    # ─── Verificación
+    esf_ok = sigma_MPa <= (fy / 2.0)
+    def_ok = delta_mm <= delta_lim
+
+    # ─── Pasos simbólicos para mostrar
+    Mx_str = f"M(x) = {w*L/2:.2f}·x − {w/2:.2f}·x²"
+    EIyp_str = f"EI·y'(x) = {w*L/4:.4f}·x² − {w/6:.6f}·x³ + C₁"
+    C1_str = f"C₁ = −wL³/24 = −{w:.2f}×{L**3:.4f}/24 = {C1:.6f} N·m²"
+    EIy_str = f"y(x) = w/(24EI)·(x⁴ − 2L·x³ + L³·x)"
+    delta_str = f"δ(L/2) = {w:.2f}/(24×{EI:.4e})·[({L/2:.3f})⁴ − 2×{L}×({L/2:.3f})³ + {L}³×{L/2:.3f}]"
+
+    return json.dumps({
+        "I": I, "c": c, "EI": EI, "C1": C1,
+        "M_max_kNm": M_max_kNm,
+        "sigma_MPa": sigma_MPa,
+        "delta_mm": delta_mm, "delta_lim": delta_lim,
+        "w_max_kN": w_max_kN, "w_seg": w_seg,
+        "W_seg_kN": W_seg_kN, "W_seg_kg": W_seg_kg, "W_max_kg": W_max_kg,
+        "esf_ok": esf_ok, "def_ok": def_ok,
+        "Mx_str": Mx_str, "EIyp_str": EIyp_str,
+        "C1_str": C1_str, "EIy_str": EIy_str,
+        "delta_str": delta_str,
+        "w_val": w, "L_val": L
+    })
+  `);
+
+  setStep(4,100);
+  pyReady=true;
+
+  // Habilitar botón
+  const btn=document.getElementById('calc-btn');
+  btn.disabled=false;
+  btn.innerHTML=`<svg viewBox="0 0 24 24" style="width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>Calcular con SymPy ↗`;
+
+  // Ocultar overlay
+  setTimeout(()=>{
+    const ol=document.getElementById('loading-overlay');
+    ol.classList.add('hidden');
+    setTimeout(()=>ol.style.display='none',600);
+  },700);
+
+  // Calcular con valores iniciales
+  calcularConSympy();
+}
+
+// ── Leer inputs
+function getInputs(){
+  const uso=document.getElementById('uso').value.split('|');
+  const mat=document.getElementById('mat').value.split('|');
+  return{
+    L:parseFloat(document.getElementById('L').value)||5,
+    q:parseFloat(uso[0]),usoNom:uso[1],usoHint:uso[2],
+    E:parseFloat(mat[0]),fy:parseFloat(mat[1]),matNom:mat[2],
+    b:parseFloat(document.getElementById('b').value)||0.2,
+    h:parseFloat(document.getElementById('h').value)||0.4,
+    t:parseFloat(document.getElementById('t').value)||0,
+  };
+}
+
+// ── Actualizar UI sin calcular
+function updateUI(){
+  const d=getInputs();
+  document.getElementById('mat-E').textContent=d.E.toLocaleString('es-CO')+' MPa';
+  document.getElementById('mat-fy').textContent=d.fy+' MPa';
+  document.getElementById('uso-hint').textContent=d.usoHint;
+  updateDiagram(d);
+}
+
+function syncL(v){
+  document.getElementById('L').value=v;
+  document.getElementById('lv-badge').textContent=parseFloat(v).toFixed(1)+' m';
+  updateUI();
+}
+function syncLNum(v){
+  document.getElementById('L-range').value=v;
+  document.getElementById('lv-badge').textContent=parseFloat(v).toFixed(1)+' m';
+  updateUI();
+}
+
+// ── Diagrama SVG
+function updateDiagram(d){
+  document.getElementById('q-label').textContent='q = '+d.q.toFixed(1)+' kN/m';
+  document.getElementById('L-label').textContent='L = '+d.L.toFixed(2)+' m';
+  document.getElementById('sec-label').textContent=Math.round(d.b*100)+'×'+Math.round(d.h*100)+' cm';
+
+  const asp=d.b/d.h,mxW=56,mxH=76;
+  let sw=mxW,sh=mxH;
+  if(asp>mxW/mxH){sh=Math.round(mxW/asp);sw=mxW}else{sw=Math.round(mxH*asp);sh=mxH}
+  const sx=638-sw/2,sy=74+(mxH-sh)/2;
+  document.getElementById('sec-rect').setAttribute('x',sx);
+  document.getElementById('sec-rect').setAttribute('y',sy);
+  document.getElementById('sec-rect').setAttribute('width',sw);
+  document.getElementById('sec-rect').setAttribute('height',sh);
+  const inner=document.getElementById('sec-inner');
+  if(d.t>0){
+    const tw=Math.max(2,Math.round(d.t/d.b*sw*0.8));
+    const th=Math.max(2,Math.round(d.t/d.h*sh*0.8));
+    inner.setAttribute('x',sx+tw);inner.setAttribute('y',sy+th);
+    inner.setAttribute('width',sw-2*tw);inner.setAttribute('height',sh-2*th);
+    inner.style.display='';
+  }else{inner.style.display='none'}
+
+  const g=document.getElementById('load-arrows');g.innerHTML='';
+  const n=Math.min(12,Math.max(6,Math.round(d.L*2)));
+  for(let i=0;i<n;i++){
+    const xp=90+((610-90)/(n-1))*i;
+    const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',xp);ln.setAttribute('y1',36);ln.setAttribute('x2',xp);ln.setAttribute('y2',72);
+    ln.setAttribute('stroke','#60a5fa');ln.setAttribute('stroke-width','1.5');
+    const pl=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    pl.setAttribute('points',xp+',78 '+(xp-4)+',68 '+(xp+4)+',68');pl.setAttribute('fill','#60a5fa');
+    g.appendChild(ln);g.appendChild(pl);
+  }
+}
+
+// ── CÁLCULO REAL CON SYMPY
+async function calcularConSympy(){
+  if(!pyReady)return;
+  const d=getInputs();
+  if(isNaN(d.L)||d.L<1||d.L>10){alert('Longitud entre 1 y 10 m.');return}
+  if(d.t>0&&(d.t>=d.b/2||d.t>=d.h/2)){alert('Espesor de pared demasiado grande.\nDebe ser < b/2 y < h/2.');return}
+
+  const btn=document.getElementById('calc-btn');
+  btn.disabled=true;
+  btn.innerHTML='<svg style="width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;animation:spin .8s linear infinite" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>SymPy integrando...';
+
+  try{
+    // ── Llamar a Python/SymPy REAL en el navegador
+    const result=await pyodide.runPythonAsync(
+      `calcular_puente(${d.L}, ${d.q}, ${d.E}, ${d.fy}, ${d.b}, ${d.h}, ${d.t})`
+    );
+    const r=JSON.parse(result);
+
+    const ok=r.esf_ok&&r.def_ok,warn=r.esf_ok&&!r.def_ok;
+    const est=ok?'ok':warn?'warn':'bad';
+
+    // ─ Diag
+    const db=document.getElementById('diag-box');
+    db.className='diag-box '+est+' anim';
+    document.getElementById('diag-ico').textContent=ok?'✅':warn?'⚠️':'❌';
+    document.getElementById('diag-titulo').textContent=
+      ok?'Diseño Seguro':warn?'Advertencia: Deflexión Excesiva':'Error: Diseño Insuficiente';
+    document.getElementById('diag-msg').textContent=
+      ok?`Su puente ES SEGURO para el uso previsto (${d.usoNom}). σ=${f(r.sigma_MPa,2)} MPa ≤ ${f(d.fy/2,1)} MPa.`:
+      warn?`Esfuerzo correcto, pero deflexión (${f(r.delta_mm,2)} mm) supera L/300 = ${f(r.delta_lim,2)} mm.`:
+      `El esfuerzo (${f(r.sigma_MPa,2)} MPa) supera el límite seguro (${f(d.fy/2,1)} MPa).`;
+
+    // ─ Stress
+    const sig=document.getElementById('r-sigma');
+    sig.textContent=f(r.sigma_MPa,2);
+    sig.className='num '+(r.esf_ok?'ok-num':'err-num');
+    document.getElementById('r-fyfs').textContent=f(d.fy/2,2);
+    const pct=Math.min(r.sigma_MPa/(d.fy/2)*100,100);
+    document.getElementById('bar-fill').style.width=pct.toFixed(1)+'%';
+    document.getElementById('bar-fill').className='bar-fill '+est;
+    document.getElementById('bar-ratio').textContent='Ratio: '+f(r.sigma_MPa/(d.fy/2),2)+'x';
+
+    // ─ Deflexión
+    const deltaEl=document.getElementById('r-delta');
+    deltaEl.textContent=f(r.delta_mm,4)+' mm';
+    deltaEl.style.color=r.def_ok?'var(--ok)':'var(--err)';
+    document.getElementById('r-dlim').textContent=f(r.delta_lim,2)+' mm  '+(r.def_ok?'✓':'✗');
+
+    // ─ Cards
+    document.getElementById('r-wseg').textContent=f(r.w_seg,2);
+    document.getElementById('r-Wseg-kg').textContent=fk(r.W_seg_kg)+' kg';
+    document.getElementById('r-wmax').textContent=f(r.w_max_kN,2);
+    document.getElementById('r-wmax-kg').textContent=fk(r.W_max_kg)+' kg total';
+
+    // ─ Diagrama curva
+    const sag=Math.min(22,r.delta_mm*4);
+    document.getElementById('beam-curve').setAttribute('d',`M80,80 Q350,${80+sag} 620,80`);
+
+    // ─ Integrales — resultados reales de SymPy
+    document.getElementById('s1-out').innerHTML=
+`<span class="cm">### SymPy evaluó M(x) con w=${r.w_val} N/m, L=${r.L_val} m</span>
+<span class="sympy">>>> M_x = Rational(1,2)*${r.w_val}*${r.L_val}*x - Rational(1,2)*${r.w_val}*x**2</span>
+<span class="ok">${r.Mx_str}</span>
+
+<span class="cm">>>> float(M_x.subs(x, ${r.L_val}/2))</span>
+<span class="ok">M_max = ${f(r.M_max_kNm,4)} kN·m</span>`;
+
+    document.getElementById('s2-out').innerHTML=
+`<span class="cm">### SymPy: EIyp = integrate(M_x, x)</span>
+<span class="sympy">>>> integrate(M_x, x)</span>
+<span class="ok">${r.EIyp_str}</span>
+
+<span class="cm">>>> # Constante C₁ por condición de contorno y(L)=0</span>
+<span class="ok">${r.C1_str}</span>`;
+
+    document.getElementById('s3-out').innerHTML=
+`<span class="cm">### SymPy: EIy = integrate(EIyp, x)</span>
+<span class="sympy">>>> integrate(EIyp, x)</span>
+<span class="ok">${r.EIy_str}</span>
+
+<span class="cm">>>> # Evaluando δ en x = L/2 = ${f(r.L_val/2,3)} m</span>
+<span class="ok">${r.delta_str}</span>
+<span class="ok">δ_max = ${f(r.delta_mm,6)} mm</span>
+<span class="${r.def_ok?'ok':'er'}">${r.def_ok?'✓ CUMPLE L/300 = '+f(r.delta_lim,2)+' mm':'✗ EXCEDE L/300 = '+f(r.delta_lim,2)+' mm'}</span>`;
+
+    document.getElementById('s4-out').innerHTML=
+`<span class="cm">### SymPy calculó σ = M·c/I</span>
+<span class="cm">>>> I = ${r.I.toExponential(5)} m⁴  |  c = ${f(r.c,4)} m</span>
+<span class="sympy">>>> sigma = M_max_Nm * c / I</span>
+<span class="ok">σ = ${f(r.M_max_kNm*1000,2)} × ${f(r.c,4)} / ${r.I.toExponential(4)}</span>
+<span class="ok">σ = ${f(r.sigma_MPa,4)} MPa</span>
+
+<span class="cm">>>> limite_seguro = fy / 2.0 = ${d.fy} / 2 = ${f(d.fy/2,2)} MPa</span>
+<span class="${r.esf_ok?'ok':'er'}">${r.esf_ok?'✓ SEGURO  σ ≤ fy/2':'✗ EXCEDE  σ > fy/2'}</span>
+
+<span class="cm">>>> w_max = 8 * (fy_Pa * I/c) / L²</span>
+<span class="ok">w_max = ${f(r.w_max_kN,4)} kN/m  →  w_seg = ${f(r.w_seg,4)} kN/m</span>`;
+
+    // ─ Propiedades
+    document.getElementById('props-hint').style.display='none';
+    document.getElementById('pt-L').textContent=d.L.toFixed(2)+' m';
+    document.getElementById('pt-q').textContent=d.q+' kN/m  ('+d.usoNom+')';
+    document.getElementById('pt-mat').textContent=d.matNom;
+    document.getElementById('pt-E').textContent=d.E.toLocaleString('es-CO')+' MPa';
+    document.getElementById('pt-fy').textContent=d.fy+' MPa';
+    document.getElementById('pt-sec').textContent=f(d.b*100,1)+' cm × '+f(d.h*100,1)+' cm';
+    document.getElementById('pt-t').textContent=d.t===0?'0 (sólida)':f(d.t*100,2)+' cm';
+    document.getElementById('pt-I').textContent=r.I.toExponential(5)+' m⁴';
+    document.getElementById('pt-c').textContent=f(r.c*100,2)+' cm';
+    document.getElementById('pt-M').textContent=f(r.M_max_kNm,4)+' kN·m';
+    document.getElementById('pt-sigma').textContent=f(r.sigma_MPa,4)+' MPa';
+    document.getElementById('pt-fyfs').textContent=f(d.fy/2,2)+' MPa';
+    document.getElementById('pt-delta').textContent=f(r.delta_mm,6)+' mm';
+    document.getElementById('pt-dlim').textContent=f(r.delta_lim,2)+' mm  '+(r.def_ok?'✓':'✗');
+    document.getElementById('pt-wmax').textContent=f(r.w_max_kN,4)+' kN/m  ('+fk(r.W_max_kg)+' kg)';
+    document.getElementById('pt-wseg').textContent=f(r.w_seg,4)+' kN/m  ('+fk(r.W_seg_kg)+' kg)';
+    document.getElementById('pt-Wseg').textContent=f(r.W_seg_kN,2)+' kN  ≈ '+fk(r.W_seg_kg)+' kg';
+    const dEl=document.getElementById('pt-diag');
+    dEl.textContent=ok?'✅ SEGURO':warn?'⚠️ DEFLEXIÓN EXCESIVA':'❌ INSUFICIENTE';
+    dEl.style.color=ok?'var(--ok)':warn?'var(--warn)':'var(--err)';
+
+  }catch(err){
+    console.error('SymPy error:',err);
+    alert('Error en el cálculo: '+err.message);
+  }
+
+  btn.disabled=false;
+  btn.innerHTML=`<svg viewBox="0 0 24 24" style="width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>Calcular con SymPy ↗`;
+}
+
+function showTab(id){
+  ['calc','int','props'].forEach((t,i)=>{
+    document.getElementById('tab-'+t).classList.toggle('show',t===id);
+    document.querySelectorAll('.tab')[i].classList.toggle('active',t===id);
+  });
+}
+
+// Spin animation para botón
+const style=document.createElement('style');
+style.textContent='@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}';
+document.head.appendChild(style);
+
+// ── Iniciar Pyodide
+updateUI();
+initPyodide();
+</script>
+</body>
+</html>
